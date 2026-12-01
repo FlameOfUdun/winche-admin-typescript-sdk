@@ -79,3 +79,23 @@ await rt.realtime.channel("sessions/s1", "telemetry").publish(new Uint8Array([1,
 assert.deepEqual(rtSent.at(-1), { op: "realtime.publish", args: { path: "sessions/s1", channel: "telemetry", payload: "AQI=" } });
 
 console.log("ok: @winche-technologies/winche-admin from Node");
+
+// Email: sent through the server (its own address); to is always a list; an empty one is refused before any call.
+{
+  const mails = [];
+  const mailFetch = async (_url, init) => {
+    const { op, args } = JSON.parse(init.body);
+    mails.push({ op, args });
+    return Response.json({ result: { id: "msg-1" } });
+  };
+  const mailer = initializeAdmin({ server: "https://winche.example.com", project: "clinic", token: "wsa_test", fetch: mailFetch });
+  const sentMail = await mailer.email.send({ to: "ann@example.com", subject: "Your report", html: "<p>Hi</p>", text: "Hi", replyTo: "team@example.com", fromName: "Clinic" });
+  assert.deepEqual(sentMail, { id: "msg-1" });
+  assert.deepEqual(mails[0], { op: "email.send", args: { to: ["ann@example.com"], subject: "Your report", text: "Hi", html: "<p>Hi</p>", replyTo: "team@example.com", fromName: "Clinic" } });
+  await mailer.email.send({ to: ["a@example.com", "b@example.com"], subject: "Two", text: "x" });
+  assert.deepEqual(mails[1].args, { to: ["a@example.com", "b@example.com"], subject: "Two", text: "x", html: null, replyTo: null, fromName: null });
+  await assert.rejects(mailer.email.send({ to: [], subject: "None", text: "x" }), (e) => e instanceof WincheError && e.code === "invalid-argument");
+  await assert.rejects(mailer.email.send({ to: "a@example.com", subject: "Empty" }), (e) => e instanceof WincheError && e.code === "invalid-argument" && /text or html/.test(e.message));
+  assert.equal(mails.length, 2);
+}
+console.log("email: ok");

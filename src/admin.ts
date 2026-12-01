@@ -880,6 +880,45 @@ export class Realtime {
 }
 
 // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+// Email
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+/** An email to send: to one or more addresses, with a text body, an HTML one, or both. */
+export interface EmailMessage {
+  /** One address or several (up to 50), plain addresses: `ann@example.com`. */
+  to: string | string[];
+  subject: string;
+  text?: string;
+  html?: string;
+  /** Where replies go (the message comes from the server's own address). */
+  replyTo?: string;
+  /** The sender's name (default: the project's app name). */
+  fromName?: string;
+}
+
+/** The provider's id for the sent message, when it gives one. */
+export interface EmailSent { id: string | null }
+
+/**
+ * Email from the server's own address, sent by the server: no provider keys in your code. Only functions send it (the
+ * server's email, as its deployment sets it up); elsewhere it's refused.
+ */
+export class Email {
+  /** @internal */ constructor(private readonly call: Call) {}
+  /** Sends `message`; throws a WincheError when it's refused (invalid-argument, resource-exhausted, unavailable). */
+  async send(message: EmailMessage): Promise<EmailSent> {
+    const to = typeof message?.to === "string" ? [message.to] : Array.isArray(message?.to) ? message.to : [];
+    if (to.length === 0) throw new WincheError("invalid-argument", "email.send: give to, one address or several.");
+    if (!message.text && !message.html) throw new WincheError("invalid-argument", "email.send: give text or html (or both).");
+    const r = await this.call("email.send", {
+      to, subject: message.subject, text: message.text ?? null, html: message.html ?? null,
+      replyTo: message.replyTo ?? null, fromName: message.fromName ?? null,
+    });
+    return { id: r?.id ?? null };
+  }
+}
+
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 // Functions (calling callables)
 // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
@@ -909,6 +948,7 @@ export class Admin {
   readonly assets: Assets;
   readonly realtime: Realtime;
   readonly functions: Functions;
+  readonly email: Email;
 
   /** @internal */ constructor(private readonly transport: Call) {
     this.documents = new Documents(transport);
@@ -917,12 +957,13 @@ export class Admin {
     this.assets = new Assets(transport);
     this.realtime = new Realtime(transport);
     this.functions = new Functions(transport);
+    this.email = new Email(transport);
   }
 
   /**
    * The same API acting as one of the app's users (`ctx.caller` in a callable): every documents and files call is
    * checked against the project's access rules for them, and refused with permission-denied as an app would be.
-   * Auth, assets and functions calls are refused (rules don't cover them).
+   * Auth, assets and email calls are refused (rules don't cover them).
    */
   as(user: AppUser): Admin {
     if (!user || typeof user.uid !== "string" || !user.uid) throw new WincheError("invalid-argument", "as(user): give a user with a uid (e.g. ctx.caller).");
@@ -1041,5 +1082,7 @@ export const assets: Assets = signedIn.assets;
 export const realtime: Realtime = signedIn.realtime;
 /** Calling callables. */
 export const functions: Functions = signedIn.functions;
+/** Email from the server's own address (functions only). */
+export const email: Email = signedIn.email;
 /** The same API acting as one of the app's users: their access rules apply. */
 export const as = (user: AppUser): Admin => signedIn.as(user);

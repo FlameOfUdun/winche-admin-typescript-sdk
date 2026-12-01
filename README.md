@@ -1,6 +1,6 @@
 # Winche admin TypeScript SDK (`@winche-technologies/winche-admin`)
 
-A Winche project's data — documents, files, the app's users, assets, Realtime, and calling functions — with one API
+A Winche project's data — documents, files, the app's users, assets, Realtime, email, and calling functions — with one API
 wherever it runs.
 
 ```sh
@@ -57,6 +57,18 @@ await realtime.list("sessions/s1").close();
 ```
 
 Writing needs the admin role; `as(user)` doesn't apply to Realtime.
+
+Email from the server's own address, sent by the server (functions only: no provider keys in your code):
+
+```ts
+import { email } from "@winche-technologies/winche-admin";
+
+await email.send({ to: "ann@example.com", subject: "Your report", html: "<p>…</p>", text: "…", replyTo: "team@example.com" });
+```
+
+It comes from the address the server's deployment sets up, named after the project's app unless `fromName` says
+otherwise. Up to 50 addresses, plain ones (`ann@example.com`); text, HTML or both. Console pages and service accounts
+can't send it.
 
 References (`doc`, `collection`, `child`, `user`) and the snapshots their reads return read like the Dart SDKs. See
 Winche.Functions' README for the whole API.

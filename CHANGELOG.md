@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.3.0
+
+- `email.send({ to, subject, text, html, replyTo, fromName })`: email from the server's own address, sent by the
+  server (functions only; needs Winche Server 4.3). No provider keys in your code.
+
 ## 3.2.2
 
 - Realtime payloads given as a `SharedArrayBuffer` go as their bytes (not as JSON).
